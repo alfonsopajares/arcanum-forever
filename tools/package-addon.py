@@ -2,6 +2,8 @@
 from pathlib import Path
 import hashlib
 import re
+import subprocess
+import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,7 +16,8 @@ def build():
     assert "## Interface: 16001" in toc, "Unexpected target interface"
     assert "## X-License: MIT" in toc, "Missing license metadata"
     names = ["Arcanum.toc", "Bindings.xml", "LICENSE",
-             "Media/Orb.tga", "Media/CircleMask.tga", "Media/Ring.tga", "Media/ProcReady.tga"]
+             "Media/Orb.tga", "Media/CircleMask.tga", "Media/Ring.tga", "Media/ProcReady.tga",
+             "Media/TalentShine.tga"]
     names += ["Media/ProcChime.wav", "Media/ProcPulse.wav", "Media/ProcFrost.wav", "Media/ProcFire.wav"]
     names += [line.strip().replace("\\", "/") for line in toc.splitlines()
               if line.strip() and not line.startswith("#")]
@@ -52,4 +55,9 @@ def build():
 
 
 if __name__ == "__main__":
+    audit = subprocess.run([sys.executable, str(ROOT / "tools/talent_guides.py")])
+    if audit.returncode:
+        print("Warning: talent guides need review before release.", file=sys.stderr)
+        if "--release" in sys.argv:
+            raise SystemExit(audit.returncode)
     build()

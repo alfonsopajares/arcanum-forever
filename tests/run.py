@@ -22,6 +22,7 @@ def create_client():
 
 
 lua = create_client()
+create_client().execute((ROOT / "tests" / "talents.lua").read_text(encoding="utf-8-sig"))
 lua.execute((ROOT / "tests" / "behavior.lua").read_text(encoding="utf-8-sig"))
 lua.execute((ROOT / "tests" / "settings-vending.lua").read_text(encoding="utf-8-sig"))
 lua.execute((ROOT / "tests" / "preparation.lua").read_text(encoding="utf-8-sig"))

@@ -9,6 +9,8 @@
 Config.lua
 Data\Categories.lua
 Data\Spells.lua
+Data\Talents.lua
+Talents.lua
 Actions.lua
 Vending.lua
 Preparation.lua

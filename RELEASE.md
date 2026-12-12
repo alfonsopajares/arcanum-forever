@@ -189,10 +189,14 @@ or player saved variables in either public upload.
 
 ## Rebuilding
 
+Before every release, follow the [Talent guide audit](DEVELOPMENT.md#talent-guide-audit)
+using fresh rendered pages. Review any differences before packaging.
+
 ```sh
 python -m pip install --target work/test-runtime -r requirements-dev.txt
 python tests/run.py
-python tools/package-addon.py
+python tests/guide_audit.py
+python tools/package-addon.py --release
 ```
 
 For later versions, update the TOC and changelog, repeat automated and in-game

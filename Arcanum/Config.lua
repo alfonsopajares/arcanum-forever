@@ -1,6 +1,8 @@
 local _, addon = ...
 
 addon.defaults = {
+    talentBuild = "off",
+    talentHighlight = true,
     visible = true,
     locked = false,
     point = "CENTER",
@@ -193,6 +195,7 @@ end
 
 function addon:ApplySettings()
     self:NormalizeSettings()
+    self:RefreshTalentAdvisor()
     if InCombatLockdown() then self.settingsPending = true; return end
     self.settingsPending = false
     if self.positionPending then self:RestorePosition(); self.positionPending = false end

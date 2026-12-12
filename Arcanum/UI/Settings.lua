@@ -55,11 +55,12 @@ function addon:CreateSettings()
         window.pages[name] = panel
         local tab = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
         tab:SetSize(148, 32)
-        tab:SetPoint("TOPRIGHT", -18, -96 - (index - 1) * 38)
+        tab:SetPoint("TOPRIGHT", -18, -96 - (index - 1) * 36)
         tab:SetText(label or name)
         local icons = {Circle="Spell_Arcane_Arcane04", Flyouts="INV_Misc_Book_09", Display="INV_Misc_Gem_Sapphire_02",
             Vending="INV_Drink_18", Preparation="INV_Misc_Food_10", Reminders="Spell_Holy_MagicalSentry",
             Distribution="INV_Misc_Coin_01", Support="INV_Misc_QuestionMark", Messages="INV_Misc_Note_01", Restocking="INV_Misc_Rune_01", Buffs="Spell_Holy_MagicalSentry", Procs="Spell_Shadow_ManaBurn", Curses="Spell_Nature_RemoveCurse"}
+        icons.Talents = "Ability_Marksmanship"
         local icon = tab:CreateTexture(nil, "ARTWORK")
         icon:SetSize(20, 20); icon:SetPoint("LEFT", 4, 0); icon:SetTexture("Interface\\Icons\\" .. icons[name])
         window.tabs[name] = tab
@@ -324,7 +325,7 @@ function addon:CreateSettings()
     window.distributionContent = content
     window.distributionText = text(content, "", 0, 0, 500)
     text(distribution, "History survives reloads until it expires. Cancelled trades are never counted.", 0, -474, 530)
-    local support = page("Support", 13)
+    local support = page("Support", 14)
     check(support, "Enable troubleshooting log (last 200 entries)", 0, 0, getter("debugLogging"), setter("debugLogging"))
     choice(support, "Copy settings from another mage", -40, function() return self:CharacterOptions() end,
         function() return self.copySource or "" end, function(value) self.copySource = value end)
@@ -478,6 +479,20 @@ function addon:CreateSettings()
         self:ApplyCurseSettings(); self:OpenSettings("Curses")
     end)
     text(curses,"Preview squares cannot cast. /arc curses opens these options.\n/arc curses test previews; /arc curses stop closes the preview.",0,-460,530)
+
+    local talents = page("Talents", 13)
+    choice(talents, "Talent guide", 0, self.talentOptions,
+        function() return self.db.talentBuild end, function(v) self.db.talentBuild = v end)
+    check(talents, "Highlight the next available rank in Blizzard's talent tree", 0, -34,
+        function() return self.db.talentHighlight end, function(v) self.db.talentHighlight = v end)
+    talents.summary = text(talents, "", 0, -78, 530)
+    talents.nextRank = text(talents, "", 0, -116, 530, "GameFontNormalLarge")
+    talents.status = text(talents, "", 0, -146, 530)
+    talents.details = text(talents, "", 0, -180, 530)
+    talents.left = text(talents, "", 0, -232, 265)
+    talents.right = text(talents, "", 270, -232, 265)
+    talents.source = text(talents, "", 0, -450, 530)
+    text(talents, "Arcanum never spends points. Highlighting pauses in combat.", 0, -480, 530)
     window:Hide()
 end
 
@@ -491,6 +506,7 @@ function addon:OpenSettings(page)
     for name, panel in pairs(self.settings.pages) do panel:SetShown(name == selected) end
     for name, tab in pairs(self.settings.tabs) do tab:SetEnabled(name ~= selected) end
     self.settings:Show()
+    self:RefreshTalentAdvisor()
     self:RefreshPreparationUI()
     self:RefreshLogUI()
     self:RefreshCategoryOrderUI()

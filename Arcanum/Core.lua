@@ -9,6 +9,7 @@ function addon:HandleCommand(command)
     if command == "supplies" then self:OpenGroupSupplies(); return end
     if command == "scrolls" then self.scrollDismissed = nil; self:UpdateScrollWindow(); return end
     if command == "scrolls reset" then self:ResetScrollPosition(); return end
+    if command == "talents" then self:OpenSettings("Talents"); return end
     if command == "procs" then self:OpenSettings("Procs"); return end
     if command == "procs status" then self:PrintProcBackendStatus(); return end
     if command == "procs test" then self:TestProc("all"); return end
@@ -22,6 +23,7 @@ function addon:HandleCommand(command)
     if command == "curses test" then self:PreviewCurseHelper(); return end
     if command == "curses stop" then self:StopCursePreview(); return end
     if command == "help" then
+        printMessage("/arc talents opens the talent advisor.")
         printMessage("/arc opens options. /arc toggle hides or shows the circle. /arc procs opens proc alerts; /arc procs test previews them. /arc [lock | reset | refresh].")
         return
     end
@@ -67,6 +69,7 @@ events:SetScript("OnEvent", function(_, event, unit, powerType, third, fourth)
         local _, class = UnitClass("player")
         if class ~= "MAGE" then return end
         addon:InitializeSettings()
+        addon:InitializeTalentAdvisor()
         addon:CreateCircle()
         addon:CreateIgniteDisplay()
         addon:CreateMinimapButton()

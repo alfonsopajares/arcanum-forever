@@ -10,6 +10,9 @@ Compatibility with Retail and other Classic clients has not been verified.
 
 ## Features
 
+- **Talent advisor.** Choose a leveling or endgame build in `/arc talents`.
+  A shimmering gold outline marks the next available rank in Blizzard's talent window.
+
 - **Drive-by Intellect.** Hover a friendly player or unit frame and press your
   binding to cast an appropriate learned rank without changing targets. Works
   outside combat, with optional buff checks, mana-user filtering, and confirmation.
@@ -52,6 +55,33 @@ Compatibility with Retail and other Classic clients has not been verified.
 ## Getting started
 
 Log into a mage character and type `/arc` to open settings.
+
+## Talent advisor
+
+Open **Talents** in settings or type `/arc talents`. Choose a guide for this
+mage, then open Blizzard's talent tree. The advisor starts off. You can turn
+off just the highlight and keep the guide. You spend and apply every point.
+
+The numbers in the guide are point positions, starting at 1 at level 10.
+Green rows are filled. Gold marks the next recommendation. The advisor counts
+your existing ranks, including staged edits in the open tree, and skips locked
+ranks when another guide point is available. Without a spendable point it shows
+a preview only. Points outside the build can leave you short of the full plan.
+The panel shows the guide author, verification date and revision. After a guide
+revision, a one-time chat notice flags differences from your current point path.
+Guide changes arrive with addon updates. No talents are changed automatically.
+The marker pauses in combat and during inspection. Matching uses English talent
+names and requires the Forever talent APIs.
+
+These are offline snapshots of the Icy Veins WoW Forever calculators checked
+December 12, 2026. Leveling guides follow the slider order. Endgame guides use
+the calculator's point order as a route to the published level 60 allocation.
+
+| Spec | Leveling guide | Endgame builds |
+| --- | --- | --- |
+| Frost | [Frost leveling](https://www.icy-veins.com/wow-forever/frost-mage-leveling) | [Deep Frost, AoE, mana and crit raid variants](https://www.icy-veins.com/wow-forever/frost-mage-ranged-dps-pve-spec-builds-talents) |
+| Fire | [Fire leveling](https://www.icy-veins.com/wow-forever/fire-mage-leveling) | [Frostfire Bolt and Fire / Arcane](https://www.icy-veins.com/wow-forever/fire-mage-ranged-dps-pve-spec-builds-talents) |
+| Arcane | [Arcane leveling](https://www.icy-veins.com/wow-forever/arcane-mage-leveling) | [Arcane / Fire](https://www.icy-veins.com/wow-forever/arcane-mage-ranged-dps-pve-spec-builds-talents) |
 
 ## Using the circle
 
