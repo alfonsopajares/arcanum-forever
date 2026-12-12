@@ -46,7 +46,11 @@ function addon:DriveByEligible(unit)
     if self.db.driveBy.manaOnly then
         local power = UnitPowerType and self:Readable(UnitPowerType(unit))
         if power == nil then return false, "Couldn’t verify the player’s mana for the mana-only filter." end
-        if power~=0 then return false, "The mana-only filter is on and that player doesn’t use mana." end
+        if power ~= 0 then
+            -- Bear and Cat Form replace the druid's mana bar with rage or energy.
+            local class = UnitClass and self:Readable(select(2, UnitClass(unit)))
+            if class ~= "DRUID" then return false, "The mana-only filter is on and that player doesn’t use mana." end
+        end
     end
     return true
 end

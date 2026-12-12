@@ -134,7 +134,8 @@ function addon:GroupPreparationProfile()
         if request.food+request.water>0 then
             local ok,near=false,false
             if CheckInteractDistance and member.unit then ok,near=pcall(CheckInteractDistance,member.unit,2) end
-            estimate.near[member.key]=ok and self:Readable(near)==true
+            local dead=member.unit and UnitIsDeadOrGhost and self:Readable(UnitIsDeadOrGhost(member.unit))
+            estimate.near[member.key]=ok and self:Readable(near)==true and dead~=true
             waiting[#waiting+1]={member=member,request=request,index=index}
         end
     end
@@ -207,7 +208,8 @@ end
 -- allowing it to arrive just after TRADE_CLOSED. Each snapshot is consumed once.
 function addon:DistributionEvent(event, first, message)
     if event == "TRADE_SHOW" or event == "TRADE_REQUEST_CANCEL" then
-        self.acceptedTrade, self.closedSupplyTrade = nil, nil; return
+        self.acceptedTrade, self.closedSupplyTrade, self.lastAcceptedSupply = nil, nil, nil
+        return
     end
     if event == "TRADE_PLAYER_ITEM_CHANGED" or event == "TRADE_TARGET_ITEM_CHANGED" then
         if not self.trade.open or self.closedSupplyTrade then return end
@@ -216,56 +218,93 @@ function addon:DistributionEvent(event, first, message)
     if event == "TRADE_ACCEPT_UPDATE" then
         if not self.trade.open or self.closedSupplyTrade then return end
         self.acceptedTrade = nil
-        if self:Readable(first) ~= 1 or not self.trade.open then return end
-        local totals = self:TradeOffer()
+        local accepted = self:Readable(first)
+        if accepted ~= 1 and accepted ~= true then return end
+        local totals, _, slots = self:TradeOffer()
         if totals then
             local key = self.trade.key or self.trade.name
-            -- NPC GUIDs can be unavailable: resolve a unique roster name while
-            -- the trade is still open, so the delivery uses the roster's key.
-            if key == self.trade.name then
-                local match, ambiguous
-                for _, member in ipairs(self:GroupMembers()) do
-                    if member.name == self.trade.name then
-                        if match then ambiguous = true else match = member.key end
+            local member = self:FindGroupSupplyMember(self.trade.name, key)
+            if member then key = member.key end
+            local items = {}
+            for _, slot in pairs(slots or {}) do
+                if self.supplyItems[slot.id] then
+                    local item = items[slot.id]
+                    if not item then
+                        item = {before=self:ItemCount(slot.id), offered=0}
+                        items[slot.id] = item
                     end
+                    item.offered = item.offered + slot.count
                 end
-                if match and not ambiguous then key = match end
             end
             self.acceptedTrade = {key=key, name=self.trade.name,
-                class=self.trade.class, food=totals.food, water=totals.water, time=now()}
+                class=self.trade.class, food=totals.food, water=totals.water, items=items}
+            self.lastAcceptedSupply = self.acceptedTrade
         end
     elseif event == "TRADE_CLOSED" then
-        if self.acceptedTrade and not self.closedSupplyTrade then
-            self.acceptedTrade.closed = now()
-            self.closedSupplyTrade, self.acceptedTrade = self.acceptedTrade, nil
+        if not self.closedSupplyTrade then
+            local snapshot = self.acceptedTrade or self.lastAcceptedSupply
+            if snapshot then
+                snapshot.closed = now()
+                snapshot.verifyItems = not self.acceptedTrade
+                self.closedSupplyTrade = snapshot
+            end
+            self.acceptedTrade, self.lastAcceptedSupply = nil, nil
+            if snapshot and snapshot.confirmed then self:FinishSupplyDelivery(snapshot) end
         end
-    elseif event == "UI_INFO_MESSAGE" then
-        message = self:Readable(message)
-        local snapshot = self.closedSupplyTrade or self.acceptedTrade
-        if not snapshot or not ERR_TRADE_COMPLETE or message ~= ERR_TRADE_COMPLETE then return end
-        self.acceptedTrade, self.closedSupplyTrade = nil, nil
-        if snapshot.closed and now() - snapshot.closed > 5 then return end
-        if snapshot.food + snapshot.water > 0 then
-            self:SendMageMessage("trade", "success", {target=snapshot.name, food=snapshot.food, water=snapshot.water})
-            if self.GroupSupplyDelivered then self:GroupSupplyDelivered(snapshot) end
+    elseif event == "UI_INFO_MESSAGE" or event == "CHAT_MSG_SYSTEM" then
+        local snapshot = self.closedSupplyTrade or self.acceptedTrade or self.lastAcceptedSupply
+        if not snapshot then return end
+        local code = event == "UI_INFO_MESSAGE" and self:Readable(first)
+        local text = event == "CHAT_MSG_SYSTEM" and self:Readable(first) or self:Readable(message)
+        local complete = ERR_TRADE_COMPLETE and text == ERR_TRADE_COMPLETE
+        if not complete and type(code) == "number" then
+            complete = code == LE_GAME_ERR_TRADE_COMPLETE
+                or GetGameMessageInfo and self:Readable(GetGameMessageInfo(code)) == "ERR_TRADE_COMPLETE"
         end
-        if not self.db.preparation.trackTrades or (snapshot.closed and now() - snapshot.closed > 5) then return end
-        if snapshot.food + snapshot.water == 0 then return end
-        self:PruneDistribution()
-        local deliveredFood, deliveredWater = snapshot.food, snapshot.water
-        local previous = self.distribution[snapshot.key]
-        snapshot.food = snapshot.food + (previous and previous.food or 0)
-        snapshot.water = snapshot.water + (previous and previous.water or 0)
-        snapshot.time, snapshot.closed = self:EpochTime(), nil
-        self.distribution[snapshot.key] = snapshot
-        self:DebugLog("trade completed", string.format("%s: delivered food=%d water=%d", snapshot.name, deliveredFood, deliveredWater))
-        self:RefreshActions()
-        self:RefreshPreparationUI()
+        if not complete then return end
+        snapshot.confirmed = true
+        if snapshot == self.closedSupplyTrade or snapshot == self.acceptedTrade then
+            self:FinishSupplyDelivery(snapshot)
+        end
+    elseif event == "BAG_UPDATE_DELAYED" and self.closedSupplyTrade then
+        self:FinishSupplyDelivery(self.closedSupplyTrade)
     end
 end
 
+function addon:FinishSupplyDelivery(snapshot)
+    if snapshot.closed and now() - snapshot.closed > 5 then
+        self.closedSupplyTrade = nil
+        return
+    end
+    if not snapshot.confirmed then return end
+    -- A reset can arrive before the close event. For an invalidated offer, require
+    -- the confirmed trade and the disappearance of every offered supply stack.
+    if snapshot.verifyItems then
+        if not next(snapshot.items) then return end
+        for id, item in pairs(snapshot.items) do
+            if item.before - self:ItemCount(id) < item.offered then return end
+        end
+    end
+    self.acceptedTrade, self.closedSupplyTrade, self.lastAcceptedSupply = nil, nil, nil
+    if snapshot.food + snapshot.water == 0 then return end
+    self:SendMageMessage("trade", "success", {target=snapshot.name, food=snapshot.food, water=snapshot.water})
+    self:GroupSupplyDelivered(snapshot)
+    if not self.db.preparation.trackTrades then return end
+
+    self:PruneDistribution()
+    local previous = self.distribution[snapshot.key]
+    self.distribution[snapshot.key] = {
+        key=snapshot.key, name=snapshot.name, class=snapshot.class, time=self:EpochTime(),
+        food=snapshot.food + (previous and previous.food or 0),
+        water=snapshot.water + (previous and previous.water or 0),
+    }
+    self:DebugLog("trade completed", string.format("%s: delivered food=%d water=%d", snapshot.name, snapshot.food, snapshot.water))
+    self:RefreshActions()
+    self:RefreshPreparationUI()
+end
+
 function addon:ResetDistribution()
-    self.distribution, self.acceptedTrade, self.closedSupplyTrade = {}, nil, nil
+    self.distribution, self.acceptedTrade, self.closedSupplyTrade, self.lastAcceptedSupply = {}, nil, nil, nil
     self.character.distribution = self.distribution
     self:RefreshPreparationUI()
 end

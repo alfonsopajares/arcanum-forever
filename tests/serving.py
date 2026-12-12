@@ -106,11 +106,21 @@ def check_coordination(create_client):
         addon.db.preparation.profiles.solo={food=20,water=20}
         inventory={[5349]=40,[5350]=20}
         addon:OpenGroupSupplies()
-        assert(addon.groupSuppliesWindow.need.text=="Can serve 1 of 1 waiting")
+        local window=addon.groupSuppliesWindow
+        assert(window.counts[1].text=="0" and window.counts[2].text=="1")
+        assert(window.nextTrade:IsShown() and window.nextTrade.member.name=="Warrior")
+        local requestedUnit
+        local originalInitiateTrade=InitiateTrade
+        InitiateTrade=function(unit) requestedUnit=unit end
+        window.nextTrade.scripts.OnClick()
+        assert(requestedUnit=="raid4")
+        InitiateTrade=originalInitiateTrade
+        addon.groupTradeNotice=nil
         addon:RestoreGroupSupply(member("Rogue"))
         addon:UpdateGroupSupplies()
         assert(addon.groupSuppliesWindow.rows[1].member.name=="Warrior")
-        assert(addon.groupSuppliesWindow.need.text=="Can serve 1 of 2 waiting")
+        assert(window.counts[1].text=="1" and window.counts[2].text=="1")
+        assert(window.rows[1].status.text=="Ready nearby" and window.rows[2].status.text=="Out of range")
         free=0; fire("BAG_UPDATE_DELAYED")
         assert(addon.groupSuppliesWindow.conjure:GetAttribute("spell1")==nil)
         assert(addon.groupSuppliesWindow.need.text:find("Bags full"))
@@ -118,6 +128,17 @@ def check_coordination(create_client):
         assert(addon.groupSuppliesWindow.conjure:GetAttribute("spell1")==587)
         partial=nil; free=1; fire("BAG_UPDATE_DELAYED")
         assert(addon.groupSuppliesWindow.conjure:GetAttribute("spell1")==587)
+        addon:GroupSupplyDelivered({name="Warrior",key=member("Warrior").key,food=20,water=0})
+        assert(window.counts[2].text=="0" and window.counts[3].text=="1" and not window.nextTrade:IsShown())
+        window.add.scripts.OnClick()
+        assert(window.addList:IsShown() and not window.scroll:IsShown())
+        local found=false
+        for _,button in ipairs(window.addRows) do
+            if button.text=="Warrior • Supplied" then found=true end
+        end
+        assert(found)
+        window.add.scripts.OnClick()
+        assert(window.scroll:IsShown() and not window.addList:IsShown())
     """)
     a.execute('names[5]="Cora"; addon:UpdateGroupSupplies()')
     c = join("Cora")

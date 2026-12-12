@@ -5,7 +5,7 @@
 A circular mage toolbox for **World of Warcraft: Forever**. Keep your spells,
 mana recovery, conjured supplies, and reminders together in one configurable orb.
 
-**Version 1.0.1.** Built for Forever 1.60.1 (interface 16001).
+**Version 1.2.0.** Built for Forever 1.60.1 (interface 16001).
 Compatibility with Retail and other Classic clients has not been verified.
 
 ## Features
@@ -193,10 +193,12 @@ settings and keep using its keybinding.
 
 While grouped, click **Group Supplies** below the circle or type `/arc supplies`.
 Choose who you’re serving, adjust requests, and click a nearby player’s name to
-open trade. The window tracks confirmed deliveries and shows how many requests
-your current stock can cover. **Conjure next** casts once per click and pauses
-when the needed supplies won’t fit in your bags. Mages running this version can
-coordinate assignments and deliveries through the Vending settings.
+open trade. The window shows waiting, ready nearby, and supplied players within
+your coverage. **Trade with next player** starts a trade with the first nearby
+player whose order is ready. **Review** shows completed and excluded requests
+and lets you put a player back in your queue. **Conjure next** casts once per click and pauses
+when the needed supplies won’t fit in your bags. Mages can coordinate assignments
+and deliveries through the Vending settings.
 
 ### Reminders and Ignite
 

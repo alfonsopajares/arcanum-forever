@@ -1,3 +1,14 @@
+# Release 1.2.0
+
+- Submitted to CurseForge as file 10250778 on December 12, 2026 for Forever
+  1.60.1 with automatic publication after approval. Verified the saved changelog.
+- Adds Talent Advisor, improves Group Supplies and allows Drive-by Intellect
+  for shapeshifted druids with the mana-only filter enabled.
+- Player install: `dist/Arcanum-Forever-1.2.0.zip`.
+- SHA-256: cc247a61adff1d321835f89586b5ef7cad6b682984bfcb791901e2533ee7d79a.
+- Verified 36 files, all 10 talent guides and 510 point positions. The Lua
+  suite, 12 keybindings and multi-client supply scenarios passed.
+
 # Release 1.1.6
 
 - Submitted to CurseForge as file 9940911 on November 30, 2026. Release

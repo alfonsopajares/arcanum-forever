@@ -3,7 +3,7 @@
 ## Notes: A circular preparation, travel, and utility toolbox for mages.
 ## Author: Hollow Bell Studios
 ## X-License: MIT
-## Version: 1.1.6
+## Version: 1.2.0
 ## SavedVariables: ArcanumDB
 
 Config.lua

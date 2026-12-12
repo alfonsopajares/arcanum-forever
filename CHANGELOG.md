@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.2.0 — December 12, 2026
+
+### ✨ New — Talent Advisor
+
+Never wonder where to spend your next talent point again.
+
+Choose from 10 leveling and endgame builds for Frost, Fire, and Arcane, based on Icy Veins guides. Arcanum highlights your next recommended talent directly inside the game's talent window with an animated golden glow.
+
+- Follow your build from level 10 to 60.
+- Automatically account for talents you've already learned.
+- Preview your next talent before you level up.
+- Choose a separate build for each mage.
+
+Open `/arc talents` to get started.
+
+### 🥐 Improved — Group Supplies
+
+Getting your party or raid ready just got easier.
+
+- **Trade with next player** opens a trade with the next nearby player whose order is ready.
+- Redesigned supply queue shows who's waiting, ready nearby, and already supplied.
+- Review completed and skipped requests and add players back to your queue.
+- Improved tracking of successful food and water deliveries.
+- Dead players are no longer considered ready to trade.
+
+### 🪄 Bug Fixes — Drive-by Intellect
+
+Druids in Bear, Dire Bear, and Cat Form can now receive Drive-by Intellect even when the mana-only filter is enabled.
+
 ## 1.1.6 — November 30, 2026
 
 - Fix a Lua error when hovering over vending buttons or the trade status.

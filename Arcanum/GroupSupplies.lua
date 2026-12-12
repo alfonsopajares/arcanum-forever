@@ -34,15 +34,15 @@ function addon:SyncGroupSupplies()
 end
 
 function addon:FindGroupSupplyMember(name,key)
-    local match
+    local match,ambiguous
     for _,member in ipairs(self:GroupMembers()) do
         if key==member.key then return member end
         if name==member.fullName or name==member.name then
-            if match then return nil end
+            if match then ambiguous=true end
             match=member
         end
     end
-    return match
+    if not ambiguous then return match end
 end
 
 function addon:SetGroupSupplyAmount(member,kind,value)
@@ -239,7 +239,7 @@ end
 function addon:CreateGroupSupplies()
     local frame=CreateFrame("Frame","ArcanumGroupSupplies",UIParent,"BackdropTemplate")
     self.groupSuppliesWindow=frame
-    frame.rows={}; frame.addRows={}; frame:SetSize(340,180); frame:SetFrameStrata("DIALOG")
+    frame.rows={}; frame.addRows={}; frame:SetSize(412,180); frame:SetFrameStrata("DIALOG")
     frame:SetClampedToScreen(true); frame:SetMovable(true); frame:EnableMouse(true)
     frame:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",tile=true,tileSize=16,edgeSize=16,insets={left=4,right=4,top=4,bottom=4}})
     frame:SetBackdropBorderColor(0.65,0.5,0.25,1)
@@ -297,7 +297,20 @@ function addon:CreateGroupSupplies()
         self:FinishTooltip()
     end)
     help:SetScript("OnLeave",function() self:HideTooltip() end)
-    frame.body=CreateFrame("Frame",nil,frame); frame.body:SetPoint("TOPLEFT",0,-32); frame.body:SetSize(340,150)
+    frame.body=CreateFrame("Frame",nil,frame); frame.body:SetPoint("TOPLEFT",0,-32); frame.body:SetSize(412,150)
+    frame.peerSummary=label(frame.body,"",159,-3,231)
+    frame.counts={}
+    for index,title in ipairs({"Waiting","Ready nearby","Supplied"}) do
+        local tile=CreateFrame("Frame",nil,frame.body)
+        tile:SetSize(124,39)
+        tile:SetPoint("TOPLEFT",12+(index-1)*132,-27)
+        local background=tile:CreateTexture(nil,"BACKGROUND")
+        background:SetAllPoints()
+        background:SetColorTexture(0.09,0.14,0.21,0.95)
+        frame.counts[index]=label(tile,"0",8,-5,108,"GameFontNormal")
+        label(tile,title,8,-22,108)
+    end
+    frame.listTitle=label(frame.body,"My queue",12,-78,263,"GameFontNormal")
     local coverage=CreateFrame("Button",nil,frame.body,"BackdropTemplate")
     frame.coverage=coverage
     coverage:SetSize(135,20); coverage:SetPoint("TOPLEFT",12,2)
@@ -333,9 +346,11 @@ function addon:CreateGroupSupplies()
         coverage:SetBackdropBorderColor(0.58,0.46,0.29,1)
         self:HideTooltip()
     end)
+    frame.columnHeaders={label(frame.body,"Status",252,-103,93)}
     for index,kind in ipairs({"food","water"}) do
         local headerIcon=CreateFrame("Button",nil,frame.body)
-        headerIcon:SetSize(18,18); headerIcon:SetPoint("TOPLEFT",169+(index-1)*58,2)
+        frame.columnHeaders[#frame.columnHeaders+1]=headerIcon
+        headerIcon:SetSize(18,18); headerIcon:SetPoint("TOPLEFT",155+(index-1)*54,-99)
         local icon=headerIcon:CreateTexture(nil,"ARTWORK"); icon:SetAllPoints(); icon:SetTexCoord(0.08,0.92,0.08,0.92)
         icon:SetTexture(kind=="food" and "Interface\\Icons\\INV_Misc_Food_10" or "Interface\\Icons\\INV_Drink_18")
         headerIcon:SetScript("OnEnter",function()
@@ -345,24 +360,30 @@ function addon:CreateGroupSupplies()
         headerIcon:SetScript("OnLeave",function() self:HideTooltip() end)
     end
     frame.scroll=CreateFrame("ScrollFrame",nil,frame.body,"UIPanelScrollFrameTemplate")
-    frame.scroll:SetPoint("TOPLEFT",12,-20); frame.scroll:SetSize(298,100)
-    frame.content=CreateFrame("Frame",nil,frame.scroll); frame.content:SetSize(298,100); frame.scroll:SetScrollChild(frame.content)
-    frame.empty=label(frame.content,"No requests waiting for you.",6,-9,286)
-    frame.footer=CreateFrame("Frame",nil,frame.body); frame.footer:SetSize(316,50)
-    frame.need=label(frame.footer,"",0,0,316,"GameFontNormalSmall")
+    frame.scroll:SetPoint("TOPLEFT",12,-121); frame.scroll:SetSize(368,100)
+    frame.content=CreateFrame("Frame",nil,frame.scroll); frame.content:SetSize(368,100); frame.scroll:SetScrollChild(frame.content)
+    frame.empty=label(frame.content,"No requests waiting for you.",6,-9,356)
+    frame.footer=CreateFrame("Frame",nil,frame.body); frame.footer:SetSize(388,66)
+    frame.need=label(frame.footer,"",0,0,388,"GameFontNormalSmall")
+    frame.stock=label(frame.footer,"",0,-17,388)
+    local nextTrade=CreateFrame("Button",nil,frame.footer,"UIPanelButtonTemplate")
+    frame.nextTrade=nextTrade
+    nextTrade:SetSize(200,23)
+    nextTrade:SetPoint("TOPRIGHT",0,-37)
+    nextTrade:SetText("Trade with next player")
+    nextTrade:SetScript("OnClick",function() self:TradeWithSupplyMember(nextTrade.member) end)
     local conjure=CreateFrame("Button",nil,frame.footer,"SecureActionButtonTemplate,UIPanelButtonTemplate")
-    frame.conjure=conjure; conjure:SetSize(164,23); conjure:SetPoint("TOPLEFT",0,-19)
+    frame.conjure=conjure; conjure:SetSize(164,23); conjure:SetPoint("TOPLEFT",0,-37)
     conjure:RegisterForClicks("AnyDown","AnyUp"); conjure:SetAttribute("useOnKeyDown",false)
     SecureHandlerWrapScript(conjure,"OnClick",conjure,[[if SecureCmdOptionParse("[combat] combat") then self:SetAttribute("type1","") end]])
-    local add=CreateFrame("Button",nil,frame.footer,"UIPanelButtonTemplate")
-    frame.add=add; add:SetSize(108,23); add:SetPoint("TOPRIGHT",0,-19); add:SetText("Review…")
-    frame.addList=CreateFrame("Frame",nil,frame,"BackdropTemplate")
-    frame.addList:SetClampedToScreen(true)
-    frame.addList:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=12})
-    frame.addList:SetPoint("TOPRIGHT",add,"BOTTOMRIGHT",0,-2); frame.addList:SetSize(230,172); frame.addList:SetFrameLevel(frame:GetFrameLevel()+20)
-    local addScroll=CreateFrame("ScrollFrame",nil,frame.addList,"UIPanelScrollFrameTemplate")
-    addScroll:SetPoint("TOPLEFT",6,-6); addScroll:SetSize(202,160)
-    frame.addContent=CreateFrame("Frame",nil,addScroll); frame.addContent:SetSize(202,160); addScroll:SetScrollChild(frame.addContent)
+    local add=CreateFrame("Button",nil,frame.body,"UIPanelButtonTemplate")
+    frame.add=add; add:SetSize(108,23); add:SetPoint("TOPRIGHT",-12,-72); add:SetText("Review")
+    frame.addList=CreateFrame("ScrollFrame",nil,frame.body,"UIPanelScrollFrameTemplate")
+    frame.addList:SetPoint("TOPLEFT",12,-121); frame.addList:SetSize(368,100)
+    frame.addContent=CreateFrame("Frame",nil,frame.addList)
+    frame.addContent:SetSize(368,100)
+    frame.addList:SetScrollChild(frame.addContent)
+    frame.reviewEmpty=label(frame.addContent,"No completed or excluded requests.",6,-9,356)
     frame.addList:Hide()
     frame.servingMenu=CreateFrame("Frame",nil,frame,"BackdropTemplate")
     frame.servingMenu:SetClampedToScreen(true)
@@ -370,7 +391,10 @@ function addon:CreateGroupSupplies()
     frame.servingMenu:SetFrameLevel(frame:GetFrameLevel()+25); frame.servingMenu:EnableMouse(true)
     frame.servingMenu.rows={}; frame.servingMenu:Hide()
     add:SetScript("OnClick",function()
-        if not InCombatLockdown() then frame.servingMenu:Hide(); frame.addList:SetShown(not frame.addList:IsShown()) end
+        if InCombatLockdown() then return end
+        frame.servingMenu:Hide()
+        frame.addList:SetShown(not frame.addList:IsShown())
+        self:UpdateGroupSupplies()
     end)
     frame:Hide()
     self:UpdateGroupSupplies()
@@ -403,13 +427,20 @@ function addon:UpdateGroupSupplies()
         frame.addList:Hide()
         return
     end
-    local pending,reasons={},{}
+    local pending,review,supplied={}, {}, 0
     for _,member in ipairs(members) do
         local request=self:GetGroupSupplyRequest(member)
-        reasons[member.key]=self:SupplyAssignment(member)
-        if member.online~=false and not reasons[member.key] and request.food+request.water>0 then
-            member.order=#pending+1
-            pending[#pending+1]=member
+        if member.online~=false then
+            local reason=self:SupplyAssignment(member)
+            if not reason and request.food+request.water>0 then
+                member.order=#pending+1
+                pending[#pending+1]=member
+            else
+                local delivered=request.food+request.water==0
+                    and (request.creditedFood or 0)+(request.creditedWater or 0)>0
+                if delivered and not reason then supplied=supplied+1 end
+                review[#review+1]={member=member, reason=reason or (delivered and "Supplied" or "No request")}
+            end
         end
     end
     local cfg=self.db.groupSupplies
@@ -425,7 +456,20 @@ function addon:UpdateGroupSupplies()
     local scope=self.character.supplyScope or "all"
     local caption=({all="Whole group",mine="My subgroup",custom="Handpicked"})[scope] or ("Groups "..scope)
     frame.coverage.caption:SetText(caption)
+    local peers=0
+    if self.db.groupSupplies.coordinate then
+        for _ in pairs(self.supplyPeers or {}) do peers=peers+1 end
+    end
+    local groupType=IsInRaid and self:Readable(IsInRaid()) and "Raid" or "Party"
+    frame.peerSummary:SetText(string.format("%s  •  %d other %s coordinating",groupType,peers,peers==1 and "mage" or "mages"))
     local plan=self:GroupPreparationProfile()
+    local readyNearby=0
+    for _,member in ipairs(pending) do
+        if plan.ready[member.key] and plan.near[member.key] then readyNearby=readyNearby+1 end
+    end
+    frame.counts[1]:SetText(tostring(#pending-readyNearby))
+    frame.counts[2]:SetText(tostring(readyNearby))
+    frame.counts[3]:SetText(tostring(supplied))
     table.sort(pending,function(a,b)
         local first=plan.ready[a.key] and plan.near[a.key] or false
         local second=plan.ready[b.key] and plan.near[b.key] or false
@@ -436,16 +480,16 @@ function addon:UpdateGroupSupplies()
         local row=frame.rows[index]
         if not row then
             row=CreateFrame("Frame",nil,frame.content); frame.rows[index]=row
-            row:SetSize(298,32); row:SetPoint("TOPLEFT",0,-(index-1)*35)
+            row:SetSize(368,32); row:SetPoint("TOPLEFT",0,-(index-1)*35)
             local bg=row:CreateTexture(nil,"BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.01,0.12,0.2,0.9)
-            local line=row:CreateTexture(nil,"ARTWORK"); line:SetPoint("BOTTOMLEFT",0,0); line:SetSize(298,1); line:SetColorTexture(0.65,0.5,0.25,0.6)
+            local line=row:CreateTexture(nil,"ARTWORK"); line:SetPoint("BOTTOMLEFT",0,0); line:SetSize(368,1); line:SetColorTexture(0.65,0.5,0.25,0.6)
             row.trade=CreateFrame("Button",nil,row)
-            row.trade:SetSize(138,32); row.trade:SetPoint("TOPLEFT",0,0)
+            row.trade:SetSize(127,32); row.trade:SetPoint("TOPLEFT",0,0)
             local hover=row.trade:CreateTexture(nil,"HIGHLIGHT"); hover:SetAllPoints(); hover:SetColorTexture(1,0.82,0.35,0.14)
             row.readyDot=row.trade:CreateTexture(nil,"ARTWORK")
             row.readyDot:SetSize(6,6); row.readyDot:SetPoint("LEFT",4,0)
             row.readyDot:SetTexture("Interface\\COMMON\\Indicator-Green")
-            row.name=label(row.trade,"",14,-10,123,"GameFontNormalSmall")
+            row.name=label(row.trade,"",14,-10,110,"GameFontNormalSmall")
             row.name:SetWordWrap(false)
             row.trade:SetScript("OnClick",function() self:TradeWithSupplyMember(row.member) end)
             row.trade:SetScript("OnEnter",function()
@@ -457,7 +501,7 @@ function addon:UpdateGroupSupplies()
             row.trade:SetScript("OnLeave",function() self:HideTooltip() end)
             for k,kind in ipairs({"food","water"}) do
                 local input=CreateFrame("EditBox",nil,row,"InputBoxTemplate")
-                row[kind]=input; input:SetSize(44,22); input:SetPoint("TOPLEFT",144+(k-1)*58,-5); input:SetAutoFocus(false); input:SetMaxLetters(3)
+                row[kind]=input; input:SetSize(44,22); input:SetPoint("TOPLEFT",130+(k-1)*54,-5); input:SetAutoFocus(false); input:SetMaxLetters(3)
                 local function commit()
                     local target=input.editMember or row.member
                     if target then self:SetGroupSupplyAmount(target,kind,input:GetText()) end
@@ -474,6 +518,7 @@ function addon:UpdateGroupSupplies()
                     input:ClearFocus(); self:UpdateGroupSupplies()
                 end)
             end
+            row.status=label(row,"",240,-10,93)
             local skip=CreateFrame("Button",nil,row,"UIPanelButtonTemplate")
             skip:SetSize(28,22); skip:SetPoint("RIGHT",-5,0); skip:SetText("…")
             skip:SetScript("OnClick",function()
@@ -493,7 +538,9 @@ function addon:UpdateGroupSupplies()
             end
         end
         row.member,row.ready=member,plan.ready[member.key]
-        row.readyDot:SetShown(row.ready==true)
+        local near=plan.near[member.key]
+        row.status:SetText(not near and "Out of range" or row.ready and "Ready nearby" or "Needs stock")
+        row.readyDot:SetShown(near and row.ready==true)
         local request=self:GetGroupSupplyRequest(member)
         row.name:SetText(member.name)
         local color=RAID_CLASS_COLORS and RAID_CLASS_COLORS[member.class]
@@ -505,45 +552,66 @@ function addon:UpdateGroupSupplies()
     end
     for index=#pending+1,#frame.rows do frame.rows[index].member=nil; frame.rows[index]:Hide() end
     frame.empty:SetShown(#pending==0)
-    local height=math.max(1,math.min(6,#pending))*35
-    frame.scroll:SetSize(298,height); frame.content:SetSize(298,math.max(1,#pending)*35)
-    frame.footer:ClearAllPoints(); frame.footer:SetPoint("TOPLEFT",12,-26-height)
-    frame.body:SetSize(340,80+height); frame:SetSize(340,112+height)
-    frame.need:SetText(string.format("Can serve %d of %d waiting",plan.readyCount,#pending))
-    local notice=self.groupTradeNotice
-    if notice and GetTime()<notice.untilTime then frame.need:SetText(notice.text) else self.groupTradeNotice=nil end
+    local reviewing=frame.addList:IsShown()
+    frame.scroll:SetShown(not reviewing)
+    for _,heading in ipairs(frame.columnHeaders) do heading:SetShown(not reviewing) end
+    frame.listTitle:SetText(reviewing and "Completed and other assignments" or "My queue")
+    frame.add:SetText(reviewing and "Back to queue" or "Review")
+    local height=math.max(1,math.min(6,reviewing and #review or #pending))*35
+    frame.scroll:SetSize(368,height); frame.content:SetSize(368,math.max(1,#pending)*35)
+    frame.addList:SetSize(368,height)
+    frame.footer:ClearAllPoints(); frame.footer:SetPoint("TOPLEFT",12,-127-height)
+    frame.body:SetSize(412,197+height); frame:SetSize(412,229+height)
     local kind=plan.missing.water>0 and plan.nextSupply.water and "water" or "food"
     local step=plan.missing[kind]>0 and plan.nextSupply[kind] or nil
-    if not step and plan.bagLimited and not self.groupTradeNotice then
-        frame.need:SetText(plan.readyCount>0 and ("Bags full • serve a player ("..plan.readyCount.." ready)") or "Bags full • trade a partial order or free a slot")
+    local nextMember=readyNearby>0 and pending[1] or nil
+    local tradeOpen=self.trade and self.trade.open
+    local status
+    if tradeOpen then
+        status="Trade in progress • review the offer in Vending"
+    elseif not step and plan.bagLimited then
+        status=nextMember and ("Bags full • trade with "..nextMember.name) or "Bags full • trade a partial order or free a slot"
+    elseif nextMember then
+        status=nextMember.name.." is ready and nearby"
+    elseif step then
+        status=string.format("Still to conjure • %d food / %d water",plan.missing.food,plan.missing.water)
+    elseif #pending>0 then
+        status=plan.readyCount>0 and "Move closer to a player with supplies ready" or "Unable to conjure the remaining supplies"
+    elseif plan.missing.food+plan.missing.water==0 then
+        status="No assigned requests waiting"
+    else
+        status="Unable to conjure the remaining personal supplies"
     end
+    local notice=self.groupTradeNotice
+    if notice and GetTime()>=notice.untilTime then self.groupTradeNotice=nil; notice=nil end
+    frame.need:SetText(notice and notice.text or status)
+    local stock=self:SupplyStatus()
+    frame.stock:SetText(string.format("In bags • %d food / %d water (includes personal supplies)",stock.food,stock.water))
+    frame.nextTrade.member=nextMember
+    frame.nextTrade:SetShown(nextMember~=nil and not tradeOpen)
     frame.conjure:SetText(step and ("Conjure next: " .. kind) or plan.missing.food+plan.missing.water==0 and "Supplies ready" or plan.bagLimited and "Bags full" or "Spell unavailable")
     frame.conjure:SetEnabled(step~=nil)
     frame.conjure:SetAttribute("type1",step and "spell" or ""); frame.conjure:SetAttribute("spell1",step and step.id or nil)
-    local count=0
-    for _,member in ipairs(members) do
-        local request=self:GetGroupSupplyRequest(member)
-        if member.online~=false and (request.food+request.water==0 or reasons[member.key]) then
-            count=count+1
-            local button=frame.addRows[count]
-            if not button then
-                button=CreateFrame("Button",nil,frame.addContent,"UIPanelButtonTemplate"); frame.addRows[count]=button
-                button:SetSize(198,22); button:SetPoint("TOPLEFT",0,-(count-1)*24)
-                button:SetScript("OnClick",function(b) if b.member then self:RestoreGroupSupply(b.member) end end)
-                button:SetScript("OnEnter",function(b)
-                    if not b.member then return end
-                    local tip=self:BeginTooltip(b,b.member.name)
-                    tip:AddLine("Click to serve this player. A completed order starts again at the class preset.",1,1,1,true)
-                    self:FinishTooltip()
-                end)
-                button:SetScript("OnLeave",function() self:HideTooltip() end)
-            end
-            local reason=reasons[member.key] or "Supplied"
-            if request.food+request.water==0 and (request.creditedFood or 0)+(request.creditedWater or 0)>0 then reason="Supplied" end
-            button.member=member; button:SetText(member.name.." • "..reason); button:Show()
+    for index,entry in ipairs(review) do
+        local button=frame.addRows[index]
+        if not button then
+            button=CreateFrame("Button",nil,frame.addContent,"UIPanelButtonTemplate")
+            frame.addRows[index]=button
+            button:SetSize(368,30); button:SetPoint("TOPLEFT",0,-(index-1)*35)
+            button:SetScript("OnClick",function(b) if b.member then self:RestoreGroupSupply(b.member) end end)
+            button:SetScript("OnEnter",function(b)
+                if not b.member then return end
+                local tip=self:BeginTooltip(b,b.member.name)
+                tip:AddLine("Click to serve this player. A completed order starts again at the class preset.",1,1,1,true)
+                self:FinishTooltip()
+            end)
+            button:SetScript("OnLeave",function() self:HideTooltip() end)
         end
+        button.member=entry.member
+        button:SetText(entry.member.name.." • "..entry.reason)
+        button:Show()
     end
-    for index=count+1,#frame.addRows do frame.addRows[index].member=nil; frame.addRows[index]:Hide() end
-    frame.addContent:SetSize(202,math.max(1,count)*24); frame.add:SetEnabled(count>0)
-    if count==0 then frame.addList:Hide() end
+    for index=#review+1,#frame.addRows do frame.addRows[index].member=nil; frame.addRows[index]:Hide() end
+    frame.addContent:SetSize(368,math.max(1,#review)*35)
+    frame.reviewEmpty:SetShown(#review==0)
 end

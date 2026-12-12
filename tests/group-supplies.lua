@@ -127,19 +127,26 @@ addon:SetGroupSupplyAmount(priest,"food",0); addon:SetGroupSupplyAmount(priest,"
 inventory={[5350]=20,[5349]=40}
 addon:RefreshActions()
 check(addon:GroupPreparationProfile().food==40,"only rogue's outstanding stack adds to personal stock")
-addon.TradeOffer=function() return {food=20,water=0},{1,2,3,4,5,6},{} end
+addon.TradeOffer=function() return {food=20,water=0},{2,3,4,5,6},{{id=5349,count=20}} end
 fire("TRADE_SHOW")
 check(addon.trade.targets.food==20 and addon.trade.targets.water==0,"trade opens with recipient's remaining request")
 fire("TRADE_ACCEPT_UPDATE",1,1)
 check(addon:GetGroupSupplyRequest(addon:FindGroupSupplyMember("Rogue")).food==20,"acceptance is not counted as a completed delivery")
-fire("TRADE_CLOSED"); inventory[5349]=20
 fire("TRADE_PLAYER_ITEM_CHANGED",1); fire("TRADE_ACCEPT_UPDATE",0,0)
-fire("UI_INFO_MESSAGE",0,ERR_TRADE_COMPLETE)
+fire("TRADE_CLOSED")
+local savedTradeCompleteCode=LE_GAME_ERR_TRADE_COMPLETE
+LE_GAME_ERR_TRADE_COMPLETE=12345
+fire("UI_INFO_MESSAGE",LE_GAME_ERR_TRADE_COMPLETE,nil)
+LE_GAME_ERR_TRADE_COMPLETE=savedTradeCompleteCode
+check(addon:GetGroupSupplyRequest(addon:FindGroupSupplyMember("Rogue")).food==20,
+    "an invalidated offer waits for the inventory update even after confirmed success")
+inventory[5349]=20
+fire("BAG_UPDATE_DELAYED")
 check(addon:GetGroupSupplyRequest(addon:FindGroupSupplyMember("Rogue")).food==0,"confirmed trade retires the rogue even when optional history is disabled")
 check(window.title.text=="Group Supplies (0)" and window.empty:IsShown(),"fully supplied people disappear automatically")
 check(addon.prepareButton.text=="Prepared!" and addon:GroupPreparationProfile().food==20,"personal readiness remains prepared after the group trade")
 check(window.conjure:GetAttribute("spell1")==nil,"ready group button clears its previous cast")
-fire("UI_INFO_MESSAGE",0,ERR_TRADE_COMPLETE)
+fire("CHAT_MSG_SYSTEM",ERR_TRADE_COMPLETE)
 check(addon:GetGroupSupplyRequest(addon:FindGroupSupplyMember("Rogue")).food==0,"duplicate confirmation cannot create negative requests")
 addon:GroupSupplyWhisper("!food","Rogue-Realm")
 check(window.title.text=="Group Supplies (1)","supplied rogue reappears after asking for another stack")
@@ -160,7 +167,7 @@ addon:UpdateGroupSupplies()
 check(window.height==30 and not window.body:IsShown(),"periodic refresh preserves minimized state")
 check(window.collapse:GetFrameLevel()>window.header:GetFrameLevel() and window.header.width<window.width-74,"minimize control is above and outside the title drag region")
 window.collapse.scripts.OnClick()
-check(window.body:IsShown() and window.height>30 and window.width==340,"expand restores the compact list")
+check(window.body:IsShown() and window.height>30 and window.width==412,"expand restores the service queue")
 window.GetLeft,window.GetTop=nil,nil
 window.close.scripts.OnClick()
 check(not window:IsShown(),"close dismisses the group window")

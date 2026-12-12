@@ -98,6 +98,7 @@ events:SetScript("OnEvent", function(_, event, unit, powerType, third, fourth)
         events:RegisterEvent("TRADE_ACCEPT_UPDATE")
         events:RegisterEvent("TRADE_REQUEST_CANCEL")
         events:RegisterEvent("UI_INFO_MESSAGE")
+        events:RegisterEvent("CHAT_MSG_SYSTEM")
         events:RegisterEvent("UI_ERROR_MESSAGE")
         events:RegisterEvent("GROUP_ROSTER_UPDATE")
         events:RegisterEvent("CHAT_MSG_WHISPER")
@@ -134,7 +135,8 @@ events:SetScript("OnEvent", function(_, event, unit, powerType, third, fourth)
     elseif event == "UNIT_LEVEL" or event == "UNIT_CONNECTION" then
         addon:RefreshActions()
         addon:UpdateReminders()
-    elseif event == "TRADE_ACCEPT_UPDATE" or event == "UI_INFO_MESSAGE" or event == "TRADE_REQUEST_CANCEL" then
+    elseif event == "TRADE_ACCEPT_UPDATE" or event == "UI_INFO_MESSAGE" or
+        event == "CHAT_MSG_SYSTEM" or event == "TRADE_REQUEST_CANCEL" then
         addon:DistributionEvent(event, unit, powerType)
     elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_REGEN_DISABLED" or (event == "UNIT_AURA" and unit == "player") then
         if event == "GROUP_ROSTER_UPDATE" then addon:RefreshActions() end
@@ -146,9 +148,14 @@ events:SetScript("OnEvent", function(_, event, unit, powerType, third, fourth)
         event == "TRADE_PLAYER_ITEM_CHANGED" or event == "TRADE_TARGET_ITEM_CHANGED" then
         addon:DistributionEvent(event, unit, powerType)
         addon:VendingEvent(event)
+        if event == "TRADE_SHOW" or event == "TRADE_CLOSED" then
+            addon.groupTradeNotice = nil
+            addon:UpdateGroupSupplies()
+        end
     elseif event == "PLAYER_REGEN_ENABLED" or event == "SPELLS_CHANGED" or
         event == "BAG_UPDATE_DELAYED" or event == "GET_ITEM_INFO_RECEIVED" then
         if event=="BAG_UPDATE_DELAYED" or event=="GET_ITEM_INFO_RECEIVED" then addon.supplyBagRoom=nil end
+        if event == "BAG_UPDATE_DELAYED" then addon:DistributionEvent(event) end
         if event == "GET_ITEM_INFO_RECEIVED" then
             local itemID = addon:Readable(unit)
             if not itemID or not addon.trackedItems or not addon.trackedItems[itemID] then return end

@@ -218,7 +218,7 @@ function addon:CreateSettings()
         function() return self.db.driveBy.enabled end,function(v) self.db.driveBy.enabled=v end)
     check(buffs,"Use friendly target when no eligible player is under mouse",0,-280,
         function() return self.db.driveBy.targetFallback end,function(v) self.db.driveBy.targetFallback=v end)
-    check(buffs,"Only buff players currently using mana",0,-310,
+    check(buffs,"Only buff mana users, including shapeshifted druids",0,-310,
         function() return self.db.driveBy.manaOnly end,function(v) self.db.driveBy.manaOnly=v end)
     check(buffs,"Skip targets with a stronger Intellect buff",0,-340,
         function() return self.db.driveBy.skipBuffed end,function(v) self.db.driveBy.skipBuffed=v end)

@@ -54,6 +54,20 @@ check(button:GetAttribute("type1")=="","hostile players are rejected")
 units.mouseover.friendly=true; addon.db.driveBy.manaOnly=true; units.mouseover.power=1; click()
 check(button:GetAttribute("type1")=="","optional filter rejects non-mana players")
 check(reported("mana-only filter"),"filtered players get a distinct explanation")
+local savedUnitClass = UnitClass
+UnitClass = function(unit) return "Druide", units[unit].class end
+units.mouseover.class = "DRUID"
+click()
+check(button:GetAttribute("spell1")==1461 and button:GetAttribute("unit1")=="mouseover",
+    "Bear Form keeps a druid eligible while displaying rage")
+units.mouseover.power = 3
+click()
+check(button:GetAttribute("spell1")==1461 and button:GetAttribute("unit1")=="mouseover",
+    "Cat Form keeps a druid eligible while displaying energy")
+units.mouseover.class = "ROGUE"
+click()
+check(button:GetAttribute("type1")=="","energy users other than druids are still filtered")
+UnitClass = savedUnitClass
 units.mouseover.power=secretNumber(); click()
 check(button:GetAttribute("type1")=="","protected power information cannot pass mana-only filter")
 local messagesBeforeRefresh=#messages
