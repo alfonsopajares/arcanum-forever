@@ -14,7 +14,29 @@ fire("PLAYER_ENTERING_WORLD")
 fire("PLAYER_ENTERING_WORLD")
 check(#messages == 1, "zone transitions do not repeat the load reminder")
 check(addon.frame ~= nil, "login initializes the UI")
-check(addon.manaBar.value == manaCurrent and addon.manaBar.maximum == manaMaximum, "secret mana passes directly to the bar")
+local ring = addon.manaRing
+check(#ring == 16 and ring[1].alpha == manaPercent and ring[16].alpha == manaPercent, "secret mana passes directly to every ring block")
+local queryPercent, fraction = UnitPowerPercent, 1
+UnitPowerPercent = function(unit, power, _, curve)
+    assert(unit == "player" and power == 0 and curve.kind == Enum.LuaCurveType.Linear)
+    for index = 2, #curve.points do
+        local a, b = curve.points[index - 1], curve.points[index]
+        assert(b[1] > a[1], "curve points must ascend")
+        if fraction <= b[1] then return a[2] + (b[2] - a[2]) * (fraction - a[1]) / (b[1] - a[1]) end
+    end
+end
+local function lit(amount)
+    fraction = amount
+    fire("UNIT_POWER_UPDATE", "player", "MANA")
+    local total = 0
+    for _, block in ipairs(ring) do total = total + block.alpha end
+    return total
+end
+check(lit(1) == 16 and lit(0) == 0, "full mana lights the whole ring and empty mana none of it")
+check(lit(0.5) == 8 and ring[8].alpha == 1 and ring[9].alpha == 0, "half mana lights the first eight blocks clockwise")
+check(lit(0.53125) == 8.5 and ring[9].alpha == 0.5, "the block at the current level fades between steps")
+UnitPowerPercent = queryPercent
+addon:UpdateMana()
 check(addon.centerLabel.text == "Eat + Drink" and addon.sphere:GetAttribute("macrotext1"):find("item:5350", 1, true),
     "the default orb drinks carried conjured water")
 addon.db.centerAction = "gem"
@@ -71,7 +93,6 @@ combat = false
 fire("PLAYER_REGEN_ENABLED")
 check(not addon.refreshPending and addon.menus.utility.rows[2].action.id == 2139, "deferred learned spell appears after combat")
 check(refreshments[2].action.id == 587 and #refreshments == 2, "bag updates keep drinking out of the flyout")
-UnitPowerPercent = nil
 addon.db.centerAction = "evocation"
 addon:ApplySettings()
 addon:UpdateMana()

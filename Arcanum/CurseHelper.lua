@@ -102,7 +102,7 @@ function addon:CreateCurseHelper()
     end)
     root.party=CreateFrame("Frame",nil,root); root.party:SetAllPoints(root)
     root.raid=CreateFrame("Frame",nil,root); root.raid:SetAllPoints(root)
-    root.buttons={}
+    root.buttons,root.byUnit={},{}
     local function add(unit,index,parent)
         local b=CreateFrame("Button",nil,parent,"SecureActionButtonTemplate,BackdropTemplate")
         b.unit=unit; b:SetSize(72,40); b:SetPoint("TOPLEFT",((index-1)%5)*76,-28-math.floor((index-1)/5)*44)
@@ -120,29 +120,36 @@ function addon:CreateCurseHelper()
         b.native=self:AttachNativeCurseIndicator(b,unit)
         b:SetScript("OnEnter",function()
             if not self.db.showTooltips then return end
-            self:BeginTooltip(b,"Curse helper")
+            local tip=self:BeginTooltip(b,"Curse helper")
             self:TooltipControl("Left-click","Remove Lesser Curse")
-            if b.outOfRange then GameTooltip:AddLine("Out of range for Remove Lesser Curse.",1,0.72,0.3,true) end
-            GameTooltip:AddLine("Purple CURSE: curse detected. ? means aura data is restricted.\nDimmed squares are out of range.\nChoose the player to cleanse. Your current target is kept.",1,1,1,true)
+            if b.outOfRange then tip:AddLine("Out of range for Remove Lesser Curse.",1,0.72,0.3,true) end
+            tip:AddLine("Purple CURSE: curse detected. ? means aura data is restricted.\nDimmed squares are out of range.\nChoose the player to cleanse. Your current target is kept.",1,1,1,true)
             self:FinishTooltip()
         end)
         b:SetScript("OnLeave",function() self:HideTooltip() end)
         if RegisterUnitWatch then RegisterUnitWatch(b) end
-        root.buttons[#root.buttons+1]=b
+        root.buttons[#root.buttons+1]=b; root.byUnit[unit]=b
     end
     add("player",1,root.party)
     for i=1,4 do add("party"..i,i+1,root.party) end
     for i=1,40 do add("raid"..i,i,root.raid) end
     self.curseHelper=root
-    local events=CreateFrame("Frame")
+    local events=CreateFrame("Frame"); root.events=events
     for _,event in ipairs({"UNIT_AURA","UNIT_HEALTH","UNIT_FLAGS","UNIT_CONNECTION","GROUP_ROSTER_UPDATE",
         "PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED","PLAYER_REGEN_DISABLED","SPELLS_CHANGED"}) do events:RegisterEvent(event) end
     events:SetScript("OnEvent",function(_,event,unit)
+        if event:find("^UNIT_") then
+            -- These fire for every visible unit. Recheck only the square that
+            -- changed; the ticker below still covers range and missed events.
+            local changed=root.byUnit[self:Readable(unit) or ""]
+            if changed then self:UpdateCurseHelper(event=="UNIT_AURA",changed) end
+            return
+        end
         if event=="PLAYER_REGEN_DISABLED" then self:StopCursePreview() end
         if event=="GROUP_ROSTER_UPDATE" or event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" or event=="SPELLS_CHANGED" then
             if InCombatLockdown() then self.curseSettingsPending=true else self:ApplyCurseSettings() end
         end
-        self:UpdateCurseHelper(event=="UNIT_AURA" or event=="PLAYER_REGEN_ENABLED")
+        self:UpdateCurseHelper(event=="PLAYER_REGEN_ENABLED")
     end)
     local elapsed=0
     events:SetScript("OnUpdate",function(_,delta)
@@ -214,7 +221,8 @@ local function updateVisibility(root,enabled,hideWhenSolo,grouped,showSolo)
     end
 end
 
-function addon:UpdateCurseHelper(allowSound)
+-- Pass one square to refresh only that player; omit it to refresh the roster.
+function addon:UpdateCurseHelper(allowSound,changed)
     local root,cfg=self.curseHelper,self.db.curseHelper
     if not root then return end
     local enabled=cfg.enabled and self:KnownSpell(475)
@@ -226,7 +234,7 @@ function addon:UpdateCurseHelper(allowSound)
     updateVisibility(root,enabled,cfg.hideWhenSolo,grouped,selfCurse=="curse" or editing)
     if not enabled then return end
     local newCurse=false
-    for _,b in ipairs(root.buttons) do
+    for _,b in ipairs(changed and {changed} or root.buttons) do
         local relevant=(b.unit:sub(1,4)=="raid")==raid
         if relevant and (grouped or b.unit=="player") and UnitExists and self:Readable(UnitExists(b.unit))==true then
             local rawName=UnitName and UnitName(b.unit)

@@ -2,6 +2,7 @@ local _, addon = ...
 
 addon.trade = {open = false, owned = {}}
 addon.supplyItems = {}
+addon.maxSupplyRequest = 200 -- Per food or water request, in trades and Group Supplies.
 for _, spell in ipairs(addon.spells) do
     if spell.kind then
         for rank, item in ipairs(spell.items) do
@@ -538,7 +539,7 @@ function addon:CreateTradeUI()
         input:SetAutoFocus(false); input:SetMaxLetters(3)
         local function save()
             local value = tonumber(input:GetText())
-            if value and not self.trade.job then self.trade.targets[kind] = math.floor(math.max(0, math.min(120, value))) end
+            if value and not self.trade.job then self.trade.targets[kind] = math.floor(math.max(0, math.min(self.maxSupplyRequest, value))) end
             input:SetText(tostring(self.trade.targets[kind]))
             self:UpdateTradeUI()
         end

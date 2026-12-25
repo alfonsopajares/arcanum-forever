@@ -201,9 +201,7 @@ function addon:ApplySettings()
     if self.positionPending then self:RestorePosition(); self.positionPending = false end
     self.frame:SetScale(self.db.scale / 100)
     self.frame:SetShown(self.db.visible)
-    local color = self.themes[self.db.colorTheme] or self.themes.arcane
-    self.manaBar:SetStatusBarColor(unpack(color))
-    self.manaText:SetTextColor(unpack(color))
+    self:ApplyManaColor()
     self:UpdateMinimapButton()
     self:ApplyProcSettings()
     self:ApplyCurseSettings()

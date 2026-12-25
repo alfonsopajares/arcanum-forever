@@ -2,7 +2,7 @@ local _, addon = ...
 
 local function amount(value)
     value=tonumber(value)
-    return value and math.max(0,math.min(200,math.floor(value))) or nil
+    return value and math.max(0,math.min(addon.maxSupplyRequest,math.floor(value))) or nil
 end
 
 function addon:GetGroupSupplyRequest(member)
@@ -125,7 +125,7 @@ function addon:GroupSupplyWhisper(message,sender)
     if type(message)~="string" or type(sender)~="string" then return end
     local kind,count=message:lower():match("^%s*!(%a+)%s*(%d*)%s*$")
     if kind~="food" and kind~="water" and kind~="both" then return end
-    if count~="" and (not tonumber(count) or tonumber(count)<1 or tonumber(count)>200) then return end
+    if count~="" and (not tonumber(count) or tonumber(count)<1 or tonumber(count)>self.maxSupplyRequest) then return end
     local member=self:FindGroupSupplyMember(sender)
     if not member then return end
     self.groupWhisperTimes=self.groupWhisperTimes or {}

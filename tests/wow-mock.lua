@@ -9,7 +9,7 @@ for _, name in ipairs({"SetClampedToScreen", "SetMovable", "RegisterForDrag", "S
     "SetItemByID", "AddLine", "SetTextColor", "SetStatusBarTexture", "SetStatusBarColor",
     "SetFrameStrata", "SetBlendMode", "RegisterEvent", "UnregisterEvent", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor",
     "SetAutoFocus", "SetMaxLetters", "SetMultiLine", "SetNormalTexture", "SetPushedTexture", "SetHighlightTexture", "SetFontObject",
-    "ClearFocus", "SetVertexColor", "SetScrollChild"}) do
+    "ClearFocus", "SetVertexColor", "SetScrollChild", "SetRotation"}) do
     methods[name] = function() end
 end
 function methods:SetAlpha(alpha) self.alpha = alpha end
@@ -124,8 +124,12 @@ manaCurrent, manaMaximum, manaPercent = secretNumber(), secretNumber(), secretNu
 function UnitPower() return manaCurrent end
 function UnitPowerMax() return manaMaximum end
 function UnitPowerPercent() return manaPercent end
+C_CurveUtil = {CreateCurve = function()
+    return {points={}, SetType=function(self, kind) self.kind = kind end,
+        AddPoint=function(self, x, y) self.points[#self.points + 1] = {x, y} end}
+end}
 CurveConstants = {ScaleTo100 = {}}
-Enum = {SpellBookSpellBank = {Player = 0}}
+Enum = {SpellBookSpellBank = {Player = 0}, LuaCurveType = {Linear = 0, Step = 1}}
 spellNames = {[1459]="Arcane Intellect", [1460]="Arcane Intellect", [1461]="Arcane Intellect",
     [168]="Frost Armor", [7300]="Frost Armor", [5504]="Conjure Water", [5505]="Conjure Water",
     [587]="Conjure Food", [597]="Conjure Food", [118]="Polymorph", [759]="Conjure Mana Agate"}

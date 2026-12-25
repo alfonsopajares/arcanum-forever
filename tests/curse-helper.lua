@@ -93,6 +93,17 @@ check(root.scale==1.2,"deferred scale applies without changing circle scale")
 combat=true; units.party1.range=false; addon:UpdateCurseHelper(false)
 check(p.status.text=="Far" and p.alpha<1,"a confirmed far unit has a dimmed square and a range label")
 check(p.curseState=="curse","the far target still has its curse indicator")
+local savedTip,savedLine=addon.BeginTooltip,GameTooltip.AddLine
+local savedControl,savedFinish=addon.TooltipControl,addon.FinishTooltip
+local helpLines,strayLines="",0
+addon.BeginTooltip=function() return {AddLine=function(_,line) helpLines=helpLines..line.."\n" end} end
+addon.TooltipControl,addon.FinishTooltip=function() end,function() end
+GameTooltip.AddLine=function() strayLines=strayLines+1 end
+p.scripts.OnEnter()
+check(helpLines:find("Out of range",1,true) and helpLines:find("Purple CURSE",1,true) and strayLines==0,
+    "square help appears in Arcanum's tooltip rather than the game's")
+addon.BeginTooltip,GameTooltip.AddLine=savedTip,savedLine
+addon.TooltipControl,addon.FinishTooltip=savedControl,savedFinish
 units.party1.range=true; addon:UpdateCurseHelper(false)
 check(p.alpha==1 and p.status.text=="CURSE" and p:GetAttribute("spell1")==475,
     "moving into range restores full brightness without rebinding the combat click")
@@ -106,6 +117,28 @@ units.party1.offline=false; units.party1.dead=false; units.party1.range=secretNu
 check(p.status.text=="" and p.alpha==1,"unreadable range clears stale dimming without classifying the target as far")
 raid=true; units.raid1={name="Raid Mage",guid="r1"}; auras.raid1={{dispelName="Curse"}}; addon:UpdateCurseHelper(false)
 check(root.buttons[6].curseState=="curse" and root.buttons[6]:GetAttribute("unit")=="raid1","raid slot keeps correct identity and curse status")
+local scanned={}
+local readAura=C_UnitAuras.GetAuraDataByIndex
+C_UnitAuras.GetAuraDataByIndex=function(u,i) scanned[u]=true; return readAura(u,i) end
+local function scannedOnly(expected)
+    for u in pairs(scanned) do if u~=expected then return false end end
+    return expected==nil or scanned[expected]==true
+end
+units.raid2={name="Second",guid="r2"}; auras.raid2={{dispelName="Curse"}}
+local function curseEvent(event,unit)
+    scanned={}
+    root.events.scripts.OnEvent(root.events,event,unit)
+end
+curseEvent("UNIT_AURA","raid2")
+check(root.buttons[7].curseState=="curse" and scannedOnly("raid2"),"an aura change rechecks only that raid member")
+curseEvent("UNIT_HEALTH","raid1")
+check(scannedOnly("raid1"),"a health change rechecks only that raid member")
+curseEvent("UNIT_AURA","nameplate1")
+check(scannedOnly(nil),"units outside the helper cause no aura reads")
+curseEvent("PLAYER_REGEN_ENABLED")
+check(scanned.raid1 and scanned.raid2,"roster-wide events still refresh every square")
+C_UnitAuras.GetAuraDataByIndex=readAura
+units.raid2,auras.raid2=nil,nil
 units.raid6={name="Sixth",guid="r6"}; addon:ApplyCurseSettings()
 check(root.width==388 and root.height==96 and root.buttons[11].point[3]==-50,"raid footprint includes the last occupied row without moving secure unit identities")
 units.raid6=nil

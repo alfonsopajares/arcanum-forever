@@ -5,7 +5,7 @@
 A circular mage toolbox for **World of Warcraft: Forever**. Keep your spells,
 mana recovery, conjured supplies, and reminders together in one configurable orb.
 
-**Version 1.2.0.** Built for Forever 1.60.1 (interface 16001).
+**Version 1.3.0.** Built for Forever 1.60.1 (interface 16001).
 Compatibility with Retail and other Classic clients has not been verified.
 
 ## Features
@@ -24,6 +24,8 @@ Compatibility with Retail and other Classic clients has not been verified.
   conjuring, defenses, and utility spells. Hover to open a menu or click to pin it.
 - **Choose your center action.** Use Mana Gem, Evocation, or Eat + Drink, with a
   matching item count or mana display inside the orb.
+- **Mana ring.** Sixteen blocks around the orb fill clockwise with your current mana,
+  in the mana display color you choose under Display.
 - **Prepare supplies.** Each click conjures the next missing learned mana gem,
   then water, then food, until your active preparation targets are met.
 - **Buff and supply reminders.** A prominent Missing Buffs alert calls out

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.3.0 — December 25, 2026
+
+### ✨ New — Mana Ring
+
+See your mana at a glance, wherever your orb is set.
+
+- Sixteen blocks around the orb fill clockwise as your mana rises and fade as you spend it.
+- Works in combat and with every orb action: Mana Gem, Evocation, and Eat + Drink.
+- Follows the mana display color you chose under Display.
+- Replaces the small mana bar inside the orb.
+
+Restart the game after updating so the new artwork loads.
+
+### 🪄 Bug Fixes
+
+- Curse Helper does far less work in raids: a change to one player no longer rechecks the whole group.
+- Curse Helper squares show their range and curse help in the tooltip again.
+- The trade window accepts requests of up to 200 food or water, matching Group Supplies. Larger requests are no longer cut to 120.
+
 ## 1.2.0 — December 12, 2026
 
 ### ✨ New — Talent Advisor

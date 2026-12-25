@@ -1,4 +1,5 @@
 local _, addon = ...
+local manaSegments = 16
 
 local function makeText(parent, template, point, x, y)
     local text = parent:CreateFontString(nil, "OVERLAY", template)
@@ -27,10 +28,47 @@ function addon:RestorePosition()
     self.frame:SetPoint(self.db.point, UIParent, self.db.relativePoint, self.db.x, self.db.y)
 end
 
+-- A segmented ring outside the orb, filling clockwise from the top. The block
+-- at the current level fades in, so mana still moves smoothly between blocks.
+function addon:CreateManaRing(sphere)
+    self.manaRing = {}
+    if not (UnitPowerPercent and C_CurveUtil and C_CurveUtil.CreateCurve) then return end
+    local function layer(texture, drawLayer, sublevel)
+        local region = sphere:CreateTexture(nil, drawLayer, nil, sublevel)
+        region:SetSize(124, 124)
+        region:SetPoint("CENTER")
+        region:SetTexture("Interface\\AddOns\\Arcanum\\Media\\" .. texture)
+        return region
+    end
+    layer("ManaRing", "BACKGROUND", -1)
+    for index = 1, manaSegments do
+        local block = layer("ManaSegment", "BORDER")
+        block:SetRotation(-(index - 0.5) * 2 * math.pi / manaSegments)
+        local curve = C_CurveUtil.CreateCurve()
+        curve:SetType(Enum.LuaCurveType.Linear)
+        local from, to = (index - 1) / manaSegments, index / manaSegments
+        if from > 0 then curve:AddPoint(0, 0) end
+        curve:AddPoint(from, 0)
+        curve:AddPoint(to, 1)
+        if to < 1 then curve:AddPoint(1, 1) end
+        block.curve = curve
+        self.manaRing[index] = block
+    end
+end
+
+-- Vertex color shares alpha with the blocks: call UpdateMana afterwards.
+function addon:ApplyManaColor()
+    local r, g, b = unpack(self.themes[self.db.colorTheme] or self.themes.arcane)
+    self.manaText:SetTextColor(r, g, b)
+    for _, block in ipairs(self.manaRing) do block:SetVertexColor(r, g, b) end
+end
+
 function addon:UpdateMana()
-    -- Secret values are passed only to native display widgets.
-    self.manaBar:SetMinMaxValues(0, UnitPowerMax("player", 0))
-    self.manaBar:SetValue(UnitPower("player", 0))
+    -- Mana can be secret. Each block's curve turns it into an alpha that goes
+    -- straight to the native setter, without reading or comparing it here.
+    for _, block in ipairs(self.manaRing) do
+        block:SetAlpha(UnitPowerPercent("player", 0, false, block.curve))
+    end
     self:UpdateCenterDisplay()
 end
 
@@ -252,18 +290,9 @@ function addon:CreateCircle()
     self.buffReminderText:SetTextColor(1, 0.82, 0)
     alert:Hide()
     self.manaText = makeText(sphere, "GameFontNormalLarge", "CENTER")
-    self.manaText:SetTextColor(0.75, 0.93, 1)
     self.centerLabel = makeText(sphere, "GameFontHighlightSmall", "TOP", 0, -18)
-    local bar = CreateFrame("StatusBar", nil, sphere)
-    bar:SetSize(52, 4)
-    bar:SetPoint("BOTTOM", 0, 20)
-    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-    bar:SetStatusBarColor(0.2, 0.65, 1)
-    bar:SetMinMaxValues(0, 1)
-    self.manaBar = bar
-    local color = self.themes[self.db.colorTheme] or self.themes.arcane
-    bar:SetStatusBarColor(unpack(color))
-    self.manaText:SetTextColor(unpack(color))
+    self:CreateManaRing(sphere)
+    self:ApplyManaColor()
 
     for _, category in ipairs(self.categories) do
         local menu = CreateFrame("Frame", nil, frame, "SecureHandlerBaseTemplate")

@@ -345,6 +345,12 @@ fire("TRADE_PLAYER_ITEM_CHANGED")
 check(addon.db.vending.position.x == 520 and addon.tradeUI.point[4] == 520, "dragged position is saved and preserved across updates")
 resetTrade()
 check(addon.tradeUI.point[4] == 520, "next trade retains saved position")
+local waterInput = addon.tradeUI.inputs.water
+addon.trade.targets.water = 200
+waterInput:SetText("200"); waterInput.scripts.OnEditFocusLost()
+check(addon.trade.targets.water == 200, "leaving the request box keeps the largest Group Supplies request")
+waterInput:SetText("500"); waterInput.scripts.OnEditFocusLost()
+check(addon.trade.targets.water == 200 and waterInput.text == "200", "larger typed requests stop at the shared limit")
 addon:ResetTradePosition()
 check(addon.db.vending.position.x == nil and addon.tradeUI.point[2] == TradeFrame, "reset restores the default trade-side anchor")
 ProfessionsFrame:Show()

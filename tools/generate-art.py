@@ -6,6 +6,8 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 SIZE = 128
+MANA_SIZE = 256
+MANA_SEGMENTS = 16  # Matches manaSegments in UI/Circle.lua.
 
 
 def pixels(kind):
@@ -42,23 +44,53 @@ def pixels(kind):
     return bytes(result)
 
 
-def png(rgba):
+def mana_pixels(kind):
+    """Sixteen-block mana ring: the empty bezel, or one lit block at 12 o'clock."""
+    result = bytearray()
+    step = 2 * math.pi / MANA_SEGMENTS
+    for y in range(MANA_SIZE):
+        for x in range(MANA_SIZE):
+            # Work in texture pixels so edges stay about one pixel soft.
+            u, v = x + 0.5 - MANA_SIZE / 2, y + 0.5 - MANA_SIZE / 2
+            radius = math.hypot(u, v)
+            angle = math.atan2(u, -v)
+            if kind == "ManaRing":
+                angle = (angle % step) - step / 2
+            along, across = radius * math.cos(angle), radius * math.sin(angle)
+            edge = along * math.tan(step / 2) - abs(across)
+            block = max(0, min(1, radius - 103)) * max(0, min(1, 120 - radius))
+            block *= max(0, min(1, edge - 1.5)) if abs(angle) < step / 2 else 0
+            depth = max(0, min(1, (radius - 103) / 17))
+            if kind == "ManaSegment":
+                shade = 0.78 + 0.22 * math.sin(math.pi * depth)
+                color, alpha = (int(255 * shade),) * 3, block
+            else:
+                bezel = max(0, min(1, radius - 92)) * max(0, min(1, 125 - radius))
+                shade = 10 + block * (48 + 26 * depth)
+                color, alpha = (int(shade * 0.92), int(shade), int(shade * 1.14)), bezel * 0.94
+            result.extend((*color, int(alpha * 255)))
+    return bytes(result)
+
+
+def png(rgba, size):
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
-    raw = b"".join(b"\0" + rgba[y * SIZE * 4:(y + 1) * SIZE * 4] for y in range(SIZE))
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", SIZE, SIZE, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+    raw = b"".join(b"\0" + rgba[y * size * 4:(y + 1) * size * 4] for y in range(size))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
 
 
 media = ROOT / "Arcanum" / "Media"
 preview = ROOT / "work" / "art-preview"
 media.mkdir(parents=True, exist_ok=True)
 preview.mkdir(parents=True, exist_ok=True)
-for name in ("Orb", "CircleMask", "Ring", "ProcReady"):
-    rgba = pixels(name)
+for name in ("Orb", "CircleMask", "Ring", "ProcReady", "ManaRing", "ManaSegment"):
+    mana = name.startswith("Mana")
+    size = MANA_SIZE if mana else SIZE
+    rgba = mana_pixels(name) if mana else pixels(name)
     bgra = bytearray(rgba)
     for index in range(0, len(bgra), 4):
         bgra[index], bgra[index + 2] = bgra[index + 2], bgra[index]
-    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, SIZE, SIZE, 32, 0x28)
+    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, size, size, 32, 0x28)
     (media / (name + ".tga")).write_bytes(header + bgra)
-    (preview / (name + ".png")).write_bytes(png(rgba))
-print("Generated four 128px circular textures with transparent corners.")
+    (preview / (name + ".png")).write_bytes(png(rgba, size))
+print("Generated six circular textures with transparent corners.")
