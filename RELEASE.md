@@ -1,6 +1,7 @@
 # Release 1.3.0
 
-- Prepared December 25, 2026 for Forever 1.60.1. Not yet submitted to CurseForge.
+- Submitted to CurseForge as file 10609315 on December 25, 2026 for Forever
+  1.60.1 with automatic publication after approval. Verified the saved changelog.
 - Replaces the mana bar with a sixteen-block mana ring, limits Curse Helper
   updates to the player who changed, restores its tooltip help, and accepts
   trade requests of up to 200.
@@ -8,8 +9,8 @@
 - SHA-256: c3766568e7aeb3f63073d73f7a4012182abd4842ceeac34d47c14689f7e4203b.
 - The archive contains 38 verified files. All 789 behavioral checks and 12
   keybindings passed, plus multi-client supply and Mana Gem prompt scenarios.
-- All 10 talent guides and 510 point positions matched on December 25. The
-  installed client build was not rechecked; run the audit again before upload.
+- All 10 talent guides and 510 point positions matched on December 25
+  against the installed client, build 1.60.1.71619.
 - The project owner confirmed the mana ring's appearance in game. The Curse
   Helper and trade request fixes have automated coverage only.
 
